@@ -1,0 +1,539 @@
+import { useState, useMemo } from “react”;
+
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Legend } from “recharts”;
+
+
+
+const MONTHS = [“Jan”,“Feb”,“Mar”,“Apr”,“May”,“Jun”,“Jul”,“Aug”,“Sep”,“Oct”,“Nov”,“Dec”];
+
+const ALL_MONTHS = […MONTHS.map(m => m + “ 2026”), …MONTHS.map(m => m + “ 2027”)];
+
+const START_IDX = 0; // Jan 2026
+
+
+
+function fmt(n) {
+
+return “$” + Math.round(n).toLocaleString();
+
+}
+
+
+
+export default function App() {
+
+const [tab, setTab] = useState(“setup”);
+
+const [savings, setSavings] = useState(””);
+
+const [goalName, setGoalName] = useState(””);
+
+const [goalCost, setGoalCost] = useState(””);
+
+const [goalMonth, setGoalMonth] = useState(7); // Aug 2026
+
+
+
+// Monthly income: index 0 = Jan 2026
+
+const [incomes, setIncomes] = useState(Array(24).fill(””));
+
+const [expenses, setExpenses] = useState(Array(24).fill(””));
+
+const [oneOffs, setOneOffs] = useState([]); // {month, amount, label}
+
+const [newOneOff, setNewOneOff] = useState({ month: 0, amount: “”, label: “” });
+
+
+
+const setIncome = (i, v) => setIncomes(a => { const n=[…a]; n[i]=v; return n; });
+
+const setExpense = (i, v) => setExpenses(a => { const n=[…a]; n[i]=v; return n; });
+
+
+
+const chartData = useMemo(() => {
+
+let bal = parseFloat(savings) || 0;
+
+return ALL_MONTHS.map((label, i) => {
+
+const inc = parseFloat(incomes[i]) || 0;
+
+const exp = parseFloat(expenses[i]) || 0;
+
+const extra = oneOffs.filter(o => o.month === i).reduce((s, o) => s + (parseFloat(o.amount)||0), 0);
+
+bal = bal + inc - exp - extra;
+
+return { label, balance: Math.round(bal), month: i };
+
+});
+
+}, [savings, incomes, expenses, oneOffs]);
+
+
+
+const goalData = useMemo(() => {
+
+const cost = parseFloat(goalCost) || 0;
+
+const reached = chartData.find(d => d.balance >= cost && cost > 0);
+
+return { cost, reached };
+
+}, [chartData, goalCost]);
+
+
+
+const addOneOff = () => {
+
+if (!newOneOff.amount) return;
+
+setOneOffs(o => […o, { …newOneOff, amount: newOneOff.amount }]);
+
+setNewOneOff({ month: 0, amount: “”, label: “” });
+
+};
+
+
+
+const inputCls = “border border-gray-300 rounded px-2 py-1 w-full text-sm”;
+
+const btnCls = “px-3 py-1.5 rounded text-sm font-medium”;
+
+
+
+return (
+
+<div style={{fontFamily:“system-ui,sans-serif”,maxWidth:700,margin:“0 auto”,padding:“16px”}}>
+
+<h2 style={{margin:“0 0 4px”,fontSize:20}}>💰 Cash Flow Planner</h2>
+
+<p style={{margin:“0 0 16px”,color:”#666”,fontSize:13}}>Plan if & when you can afford a purchase</p>
+
+
+
+```
+
+  {/* Tabs */}
+
+  <div style={{display:"flex",gap:4,marginBottom:16,borderBottom:"2px solid #e5e7eb",paddingBottom:0}}>
+
+    {["setup","income","expenses","one-offs","chart"].map(t => (
+
+      <button key={t} onClick={() => setTab(t)}
+
+        style={{padding:"6px 14px",border:"none",borderBottom: tab===t ? "2px solid #6366f1":"2px solid transparent",
+
+          background:"none",cursor:"pointer",fontWeight:tab===t?600:400,color:tab===t?"#6366f1":"#555",
+
+          fontSize:13,marginBottom:-2,textTransform:"capitalize"}}>
+
+        {t === "one-offs" ? "Big Expenses" : t.charAt(0).toUpperCase()+t.slice(1)}
+
+      </button>
+
+    ))}
+
+  </div>
+
+
+
+  {tab === "setup" && (
+
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+
+      <div>
+
+        <label style={{fontSize:13,fontWeight:600,display:"block",marginBottom:4}}>Current savings / cash on hand</label>
+
+        <input className={inputCls} type="number" placeholder="e.g. 2000" value={savings}
+
+          onChange={e => setSavings(e.target.value)} style={{border:"1px solid #d1d5db",borderRadius:6,padding:"6px 10px",width:"100%",fontSize:14}} />
+
+      </div>
+
+      <div>
+
+        <label style={{fontSize:13,fontWeight:600,display:"block",marginBottom:4}}>What are you saving for?</label>
+
+        <input type="text" placeholder="e.g. New laptop" value={goalName}
+
+          onChange={e => setGoalName(e.target.value)}
+
+          style={{border:"1px solid #d1d5db",borderRadius:6,padding:"6px 10px",width:"100%",fontSize:14,marginBottom:8}} />
+
+        <input type="number" placeholder="Cost ($)" value={goalCost}
+
+          onChange={e => setGoalCost(e.target.value)}
+
+          style={{border:"1px solid #d1d5db",borderRadius:6,padding:"6px 10px",width:"100%",fontSize:14}} />
+
+      </div>
+
+      <div>
+
+        <label style={{fontSize:13,fontWeight:600,display:"block",marginBottom:4}}>When do you want to buy it?</label>
+
+        <select value={goalMonth} onChange={e => setGoalMonth(+e.target.value)}
+
+          style={{border:"1px solid #d1d5db",borderRadius:6,padding:"6px 10px",width:"100%",fontSize:14}}>
+
+          {ALL_MONTHS.map((m,i) => <option key={i} value={i}>{m}</option>)}
+
+        </select>
+
+      </div>
+
+      <button onClick={() => setTab("income")}
+
+        style={{background:"#6366f1",color:"#fff",border:"none",borderRadius:6,padding:"8px 16px",fontSize:14,cursor:"pointer",fontWeight:600,alignSelf:"flex-start"}}>
+
+        Next: Enter Income →
+
+      </button>
+
+    </div>
+
+  )}
+
+
+
+  {tab === "income" && (
+
+    <div>
+
+      <p style={{fontSize:13,color:"#666",marginBottom:12}}>Enter your expected monthly income. Leave blank to copy from previous month.</p>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+
+        {ALL_MONTHS.map((m, i) => (
+
+          <div key={i}>
+
+            <label style={{fontSize:12,color:"#555",display:"block",marginBottom:2}}>{m}</label>
+
+            <input type="number" placeholder={i>0 && incomes[i]==="" ? (incomes[i-1]||"0") : "0"}
+
+              value={incomes[i]}
+
+              onChange={e => setIncome(i, e.target.value)}
+
+              style={{border:"1px solid #d1d5db",borderRadius:6,padding:"5px 8px",width:"100%",fontSize:13}} />
+
+          </div>
+
+        ))}
+
+      </div>
+
+      <div style={{display:"flex",gap:8,marginTop:14}}>
+
+        <button onClick={() => setTab("setup")} style={{background:"#f3f4f6",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer"}}>← Back</button>
+
+        <button onClick={() => setTab("expenses")} style={{background:"#6366f1",color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer",fontWeight:600}}>Next: Expenses →</button>
+
+      </div>
+
+    </div>
+
+  )}
+
+
+
+  {tab === "expenses" && (
+
+    <div>
+
+      <p style={{fontSize:13,color:"#666",marginBottom:12}}>Enter your regular monthly expenses (rent, bills, food, etc.).</p>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+
+        {ALL_MONTHS.map((m, i) => (
+
+          <div key={i}>
+
+            <label style={{fontSize:12,color:"#555",display:"block",marginBottom:2}}>{m}</label>
+
+            <input type="number" placeholder="0" value={expenses[i]}
+
+              onChange={e => setExpense(i, e.target.value)}
+
+              style={{border:"1px solid #d1d5db",borderRadius:6,padding:"5px 8px",width:"100%",fontSize:13}} />
+
+          </div>
+
+        ))}
+
+      </div>
+
+      <div style={{display:"flex",gap:8,marginTop:14}}>
+
+        <button onClick={() => setTab("income")} style={{background:"#f3f4f6",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer"}}>← Back</button>
+
+        <button onClick={() => setTab("one-offs")} style={{background:"#6366f1",color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer",fontWeight:600}}>Next: Big Expenses →</button>
+
+      </div>
+
+    </div>
+
+  )}
+
+
+
+  {tab === "one-offs" && (
+
+    <div>
+
+      <p style={{fontSize:13,color:"#666",marginBottom:12}}>Add any large or irregular expenses you expect (car repair, vacation, medical, etc.).</p>
+
+      <div style={{background:"#f9fafb",border:"1px solid #e5e7eb",borderRadius:8,padding:12,marginBottom:12}}>
+
+        <div style={{display:"grid",gridTemplateColumns:"2fr 2fr 1fr",gap:8,marginBottom:8}}>
+
+          <div>
+
+            <label style={{fontSize:12,color:"#555",display:"block",marginBottom:2}}>Description</label>
+
+            <input type="text" placeholder="e.g. Car repair" value={newOneOff.label}
+
+              onChange={e => setNewOneOff(o => ({...o, label: e.target.value}))}
+
+              style={{border:"1px solid #d1d5db",borderRadius:6,padding:"5px 8px",width:"100%",fontSize:13}} />
+
+          </div>
+
+          <div>
+
+            <label style={{fontSize:12,color:"#555",display:"block",marginBottom:2}}>Month</label>
+
+            <select value={newOneOff.month} onChange={e => setNewOneOff(o => ({...o, month: +e.target.value}))}
+
+              style={{border:"1px solid #d1d5db",borderRadius:6,padding:"5px 8px",width:"100%",fontSize:13}}>
+
+              {ALL_MONTHS.map((m,i) => <option key={i} value={i}>{m}</option>)}
+
+            </select>
+
+          </div>
+
+          <div>
+
+            <label style={{fontSize:12,color:"#555",display:"block",marginBottom:2}}>Amount</label>
+
+            <input type="number" placeholder="$" value={newOneOff.amount}
+
+              onChange={e => setNewOneOff(o => ({...o, amount: e.target.value}))}
+
+              style={{border:"1px solid #d1d5db",borderRadius:6,padding:"5px 8px",width:"100%",fontSize:13}} />
+
+          </div>
+
+        </div>
+
+        <button onClick={addOneOff}
+
+          style={{background:"#10b981",color:"#fff",border:"none",borderRadius:6,padding:"6px 14px",fontSize:13,cursor:"pointer",fontWeight:600}}>
+
+          + Add
+
+        </button>
+
+      </div>
+
+      {oneOffs.length === 0 && <p style={{fontSize:13,color:"#999"}}>No big expenses added yet.</p>}
+
+      {oneOffs.map((o, i) => (
+
+        <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 10px",background:"#fff",border:"1px solid #e5e7eb",borderRadius:6,marginBottom:6}}>
+
+          <span style={{fontSize:13}}><strong>{o.label||"Expense"}</strong> — {ALL_MONTHS[o.month]}</span>
+
+          <div style={{display:"flex",gap:10,alignItems:"center"}}>
+
+            <span style={{fontSize:13,fontWeight:600,color:"#ef4444"}}>-{fmt(o.amount)}</span>
+
+            <button onClick={() => setOneOffs(arr => arr.filter((_,j) => j!==i))}
+
+              style={{background:"none",border:"none",cursor:"pointer",color:"#999",fontSize:16}}>×</button>
+
+          </div>
+
+        </div>
+
+      ))}
+
+      <div style={{display:"flex",gap:8,marginTop:14}}>
+
+        <button onClick={() => setTab("expenses")} style={{background:"#f3f4f6",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer"}}>← Back</button>
+
+        <button onClick={() => setTab("chart")} style={{background:"#6366f1",color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer",fontWeight:600}}>See Chart →</button>
+
+      </div>
+
+    </div>
+
+  )}
+
+
+
+  {tab === "chart" && (
+
+    <div>
+
+      {/* Summary cards */}
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
+
+        <div style={{background:"#eff6ff",borderRadius:8,padding:"10px 14px"}}>
+
+          <div style={{fontSize:12,color:"#3b82f6",fontWeight:600}}>GOAL</div>
+
+          <div style={{fontSize:16,fontWeight:700}}>{goalName || "Purchase"}</div>
+
+          <div style={{fontSize:20,fontWeight:800,color:"#1d4ed8"}}>{fmt(goalCost||0)}</div>
+
+        </div>
+
+        <div style={{background: goalData.reached ? "#f0fdf4":"#fff7ed",borderRadius:8,padding:"10px 14px"}}>
+
+          <div style={{fontSize:12,color: goalData.reached?"#16a34a":"#ea580c",fontWeight:600}}>
+
+            {goalData.reached ? "✅ YOU'LL MAKE IT" : "⚠️ STATUS"}
+
+          </div>
+
+          {goalData.reached
+
+            ? <><div style={{fontSize:14,fontWeight:600}}>By {goalData.reached.label}</div>
+
+                <div style={{fontSize:13,color:"#555"}}>Balance: {fmt(goalData.reached.balance)}</div></>
+
+            : <div style={{fontSize:13,color:"#555",marginTop:4}}>
+
+                {parseFloat(goalCost) > 0 ? "Won't reach goal in this window" : "Enter a goal cost"}
+
+              </div>
+
+          }
+
+        </div>
+
+      </div>
+
+
+
+      <ResponsiveContainer width="100%" height={280}>
+
+        <LineChart data={chartData} margin={{top:4,right:8,left:0,bottom:4}}>
+
+          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+
+          <XAxis dataKey="label" tick={{fontSize:10}} interval={2} />
+
+          <YAxis tickFormatter={v => "$"+Math.round(v/1000)+"k"} tick={{fontSize:11}} width={48} />
+
+          <Tooltip formatter={(v) => fmt(v)} />
+
+          {parseFloat(goalCost) > 0 &&
+
+            <ReferenceLine y={parseFloat(goalCost)} stroke="#6366f1" strokeDasharray="5 3"
+
+              label={{value: goalName||"Goal", position:"insideTopRight", fontSize:11, fill:"#6366f1"}} />
+
+          }
+
+          <ReferenceLine x={ALL_MONTHS[goalMonth]} stroke="#ef4444" strokeDasharray="5 3"
+
+            label={{value:"Target date", position:"insideTopLeft", fontSize:10, fill:"#ef4444"}} />
+
+          <Line type="monotone" dataKey="balance" stroke="#6366f1" strokeWidth={2} dot={false} name="Balance" />
+
+        </LineChart>
+
+      </ResponsiveContainer>
+
+
+
+      {/* Month-by-month table */}
+
+      <div style={{marginTop:16,maxHeight:220,overflowY:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+
+          <thead style={{background:"#f9fafb",position:"sticky",top:0}}>
+
+            <tr>
+
+              {["Month","Income","Expenses","Big Exp","Balance"].map(h =>
+
+                <th key={h} style={{padding:"6px 10px",textAlign:"right",fontWeight:600,color:"#555",borderBottom:"1px solid #e5e7eb",
+
+                  ...(h==="Month"?{textAlign:"left"}:{})}}>{h}</th>
+
+              )}
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {chartData.map((row, i) => {
+
+              const inc = parseFloat(incomes[i])||0;
+
+              const exp = parseFloat(expenses[i])||0;
+
+              const extra = oneOffs.filter(o=>o.month===i).reduce((s,o)=>s+(parseFloat(o.amount)||0),0);
+
+              const isGoalMonth = i === goalMonth;
+
+              return (
+
+                <tr key={i} style={{background: isGoalMonth?"#eff6ff": i%2===0?"#fff":"#fafafa",
+
+                  fontWeight: isGoalMonth?700:400}}>
+
+                  <td style={{padding:"5px 10px",borderBottom:"1px solid #f0f0f0"}}>{row.label}</td>
+
+                  <td style={{padding:"5px 10px",textAlign:"right",color:"#16a34a",borderBottom:"1px solid #f0f0f0"}}>{inc>0?fmt(inc):"—"}</td>
+
+                  <td style={{padding:"5px 10px",textAlign:"right",color:"#ef4444",borderBottom:"1px solid #f0f0f0"}}>{exp>0?fmt(exp):"—"}</td>
+
+                  <td style={{padding:"5px 10px",textAlign:"right",color:"#f97316",borderBottom:"1px solid #f0f0f0"}}>{extra>0?fmt(extra):"—"}</td>
+
+                  <td style={{padding:"5px 10px",textAlign:"right",fontWeight:600,
+
+                    color:row.balance>=(parseFloat(goalCost)||0)&&parseFloat(goalCost)>0?"#16a34a":row.balance<0?"#ef4444":"#111",
+
+                    borderBottom:"1px solid #f0f0f0"}}>{fmt(row.balance)}</td>
+
+                </tr>
+
+              );
+
+            })}
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <button onClick={() => setTab("setup")} style={{marginTop:12,background:"#f3f4f6",border:"none",borderRadius:6,padding:"7px 14px",fontSize:13,cursor:"pointer"}}>← Edit Setup</button>
+
+    </div>
+
+  )}
+
+</div>
+
+```
+
+
+
+);
+
+}
